@@ -1,0 +1,4 @@
+node_modules
+dist
+# Personal financial data lives here — keep it out of version control.
+data/
