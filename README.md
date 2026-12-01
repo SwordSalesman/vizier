@@ -8,6 +8,13 @@ npm start        # opens http://127.0.0.1:5180
 npm test         # unit tests for the calculation helpers
 ```
 
+## Deploying
+
+Pushing to `main` runs `.github/workflows/deploy.yml`, which tests, builds (`dist/`, not committed) and
+publishes to GitHub Pages. One-off setup: repo **Settings → Pages → Source: GitHub Actions**. The build
+uses relative paths (`base: './'` in `vite.config.js`), so it works under any repo name; reference files
+in `public/` via `import.meta.env.BASE_URL`, not a leading `/`.
+
 ## Getting started
 
 When there's nobody in the household yet (first visit, or after clearing browser data), Vizier offers a

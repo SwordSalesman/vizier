@@ -42,7 +42,7 @@ export default function App() {
       <header className="sticky top-0 z-10 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-8 px-6">
           <div className="flex items-center gap-2 py-3">
-            <img src="/turban.png" alt="" className="size-7" />
+            <img src={`${import.meta.env.BASE_URL}turban.png`} alt="" className="size-7" />
             <span className="text-lg font-semibold tracking-tight">Vizier</span>
           </div>
           <nav className="flex gap-1 self-stretch">
