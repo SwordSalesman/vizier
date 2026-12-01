@@ -2,7 +2,7 @@
   "name": "vizier",
   "version": "0.1.0",
   "private": true,
-  "description": "Local household budgeting and mortgage planning",
+  "description": "Household budgeting and mortgage planning in the browser",
   "type": "module",
   "scripts": {
     "start": "vite --open",

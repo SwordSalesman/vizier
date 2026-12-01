@@ -1,48 +1,42 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { withDefaults } from './lib/defaults.js'
-
-const SAVE_DELAY_MS = 400
+import { load, save } from './lib/storage.js'
 
 /**
- * Loads Vizier's data from the local server (data/vizier.json) and saves it
- * back, debounced, whenever it changes.
+ * Vizier's data, loaded from browser storage and saved back whenever it changes.
+ * Also exports it to / restores it from a plain vizier.json file.
  *
- * status: 'loading' | 'saved' | 'saving' | 'error'
+ * error: a message to show the user, or null if all is well.
  */
 export function useSavedData() {
-  const [data, setData] = useState(null)
-  const [status, setStatus] = useState('loading')
-  const loaded = useRef(false)
+  const [data, setData] = useState(() => withDefaults(load()))
+  const [error, setError] = useState(null)
 
   useEffect(() => {
-    fetch('/api/data')
-      .then((res) => res.json())
-      .then((saved) => {
-        setData(withDefaults(saved))
-        setStatus('saved')
-      })
-      .catch(() => setStatus('error'))
-  }, [])
-
-  useEffect(() => {
-    if (!data) return
-    // Skip the save triggered by the initial load.
-    if (!loaded.current) {
-      loaded.current = true
-      return
+    try {
+      save(data)
+      setError(null)
+    } catch {
+      setError('Could not save — browser storage is full or blocked')
     }
-    setStatus('saving')
-    const timer = setTimeout(() => {
-      fetch('/api/data', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-        .then((res) => setStatus(res.ok ? 'saved' : 'error'))
-        .catch(() => setStatus('error'))
-    }, SAVE_DELAY_MS)
-    return () => clearTimeout(timer)
   }, [data])
 
-  return { data, setData, status }
+  const exportFile = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+    Object.assign(document.createElement('a'), { href: url, download: 'vizier.json' }).click()
+    URL.revokeObjectURL(url)
+  }
+
+  const restoreFile = async (file) => {
+    if (!file || (data.people.length && !confirm(`Replace all your current data with ${file.name}?`))) return
+    try {
+      const saved = JSON.parse(await file.text())
+      if (!Array.isArray(saved?.people)) throw new Error()
+      setData(withDefaults(saved))
+    } catch {
+      setError(`${file.name} isn't a Vizier export`)
+    }
+  }
+
+  return { data, setData, error, exportFile, restoreFile }
 }

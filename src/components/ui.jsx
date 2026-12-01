@@ -70,12 +70,13 @@ export function NumberInput({ value, onChange, prefix, suffix, className = '', .
   )
 }
 
-export function Select({ value, onChange, options, className = '' }) {
+export function Select({ value, onChange, options, className = '', ...props }) {
   return (
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={`${inputClass} cursor-pointer ${className}`}
+      {...props}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -122,6 +123,9 @@ export function Toggle({ value, onChange, options }) {
     </div>
   )
 }
+
+/** Shown wherever per-person figures would be, until someone is added. */
+export const NoPeople = () => <p className="text-sm text-muted">Add people on the Household tab.</p>
 
 export function StatTile({ label, value, detail, tone }) {
   const toneClass = { good: 'text-good', bad: 'text-critical' }[tone] ?? 'text-ink'

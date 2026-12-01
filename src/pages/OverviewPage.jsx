@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { fromMonthly } from '../lib/frequency.js'
 import { formatMoney, formatPercent } from '../lib/format.js'
-import { Card, StatTile, Toggle } from '../components/ui.jsx'
+import { Card, NoPeople, StatTile, Toggle } from '../components/ui.jsx'
 import { AllocationBar } from '../charts/AllocationBar.jsx'
 import { OutgoingsChart } from '../charts/OutgoingsChart.jsx'
 
@@ -80,6 +80,7 @@ export function OverviewPage({ budget }) {
 }
 
 function PeopleTable({ people, money }) {
+  if (!people.length) return <NoPeople />
   // Deductions shown with a minus sign; null means unknown (income entered as take-home).
   const minus = (value) => (value == null ? '—' : value > 0 ? `−${money(value)}` : money(0))
   const rows = [
@@ -91,7 +92,7 @@ function PeopleTable({ people, money }) {
     ['Share of household bills', (p) => minus(p.billsShare)],
     ['Share of mortgage repayment', (p) => minus(p.mortgageShare)],
     ['Left after essentials', (p) => money(p.available), true],
-    ['Loan contributions', (p) => minus(p.extraRepayment + p.offsetContribution)],
+    ['Extra to the loan / offsets', (p) => minus(p.toLoan)],
     ['Unallocated', (p) => <span className={p.remaining < 0 ? 'text-critical' : ''}>{money(p.remaining)}</span>, true],
     ['HECS paid off in', (p) => hecsLabel(p)],
   ]

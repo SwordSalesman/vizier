@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { FREQUENCY_OPTIONS } from '../lib/frequency.js'
 import { amortisedRepayment, compareLoanPlans, summariseByYear } from '../lib/mortgage.js'
-import { patchPerson } from '../lib/defaults.js'
+import { patchPerson, setRepaymentShare } from '../lib/updates.js'
 import { formatDuration, formatMoney, formatPercent, monthsFromNow } from '../lib/format.js'
-import { Card, Field, NumberInput, Select, StatTile } from '../components/ui.jsx'
+import { Card, Field, NoPeople, NumberInput, Select, StatTile } from '../components/ui.jsx'
 import { LoanBalanceChart } from '../charts/LoanBalanceChart.jsx'
 import { InterestPrincipalChart } from '../charts/InterestPrincipalChart.jsx'
 
@@ -15,6 +15,7 @@ export function MortgagePage({ data, setData, budget }) {
   const loan = data.mortgage
   const setLoan = (patch) => setData((d) => ({ ...d, mortgage: { ...d.mortgage, ...patch } }))
   const setPerson = (id, patch) => setData((d) => patchPerson(d, id, patch))
+  const setShare = (id, percent) => setData((d) => ({ ...d, people: setRepaymentShare(d.people, id, percent) }))
 
   const { extraRepayment, offsetContribution } = budget
   const result = useMemo(
@@ -30,7 +31,7 @@ export function MortgagePage({ data, setData, budget }) {
       </div>
 
       <div className="min-w-0 space-y-6">
-        <PlanControls budget={budget} setPerson={setPerson} />
+        <PlanControls budget={budget} setPerson={setPerson} setShare={setShare} />
         {loan.balance > 0 ? (
           <>
             <PlanSummary result={result} />
@@ -109,7 +110,7 @@ function LoanDetails({ loan, setLoan }) {
             />
           </div>
         </Field>
-        <Field label="Current offset balance">
+        <Field label="Current offset balance" hint="Total across the main and personal offset accounts.">
           <NumberInput value={loan.offsetBalance} onChange={(offsetBalance) => setLoan({ offsetBalance })} prefix="$" />
         </Field>
       </div>
@@ -117,21 +118,28 @@ function LoanDetails({ loan, setLoan }) {
   )
 }
 
-function PlanControls({ budget, setPerson }) {
+function PlanControls({ budget, setPerson, setShare }) {
   const { extraRepayment, offsetContribution, unallocated } = budget
   return (
     <Card
-      title="Pay it off faster"
-      subtitle="What each person puts toward the loan each month, on top of the scheduled repayment. Household bills and the scheduled repayment are split evenly."
+      title="Who pays what"
+      subtitle="Each person's share of the scheduled repayment, plus what they put toward the loan each month on top of it. Household bills are split evenly."
     >
       <div className="space-y-4">
+        {!budget.people.length && <NoPeople />}
         {budget.people.map((person) => (
-          <PersonPlan key={person.id} person={person} onChange={(patch) => setPerson(person.id, patch)} />
+          <PersonPlan
+            key={person.id}
+            person={person}
+            onChange={(patch) => setPerson(person.id, patch)}
+            onShareChange={(percent) => setShare(person.id, percent)}
+            canChangeShare={budget.people.length > 1}
+          />
         ))}
       </div>
       <p className="mt-5 rounded-lg bg-sunken px-3 py-2 text-sm text-ink-2">
         Household total: <strong className="text-ink">{formatMoney(extraRepayment)}</strong> in extra repayments
-        and <strong className="text-ink">{formatMoney(offsetContribution)}</strong> into the offset each month.{' '}
+        and <strong className="text-ink">{formatMoney(offsetContribution)}</strong> into offsets each month.{' '}
         {unallocated >= 0 ? (
           <>
             <strong className="text-ink">{formatMoney(unallocated)}</strong> is still unallocated.
@@ -144,10 +152,11 @@ function PlanControls({ budget, setPerson }) {
   )
 }
 
-function PersonPlan({ person, onChange }) {
+function PersonPlan({ person, onChange, onShareChange, canChangeShare }) {
   // Slider range: enough to cover this person's whole surplus, at least $2k.
   const max = Math.max(2000, Math.ceil(person.available / 500) * 500)
   const essentials = person.expenses + person.billsShare + person.mortgageShare
+  const sharePercent = Math.round(person.repaymentPercent * 1000) / 10
 
   return (
     <div className="rounded-lg border border-line p-4">
@@ -158,13 +167,23 @@ function PersonPlan({ person, onChange }) {
           <BudgetFigure
             label="Essentials"
             value={-essentials}
-            title={`Personal ${formatMoney(person.expenses)} + bills share ${formatMoney(person.billsShare)} + mortgage share ${formatMoney(person.mortgageShare)}`}
+            title={`Personal ${formatMoney(person.expenses)} + bills share ${formatMoney(person.billsShare)} + repayment share ${formatMoney(person.mortgageShare)}`}
           />
-          <BudgetFigure label="To the loan" value={-(person.extraRepayment + person.offsetContribution)} />
+          <BudgetFigure label="Extra to loan" value={-person.toLoan} />
           <BudgetFigure label="Unallocated" value={person.remaining} strong />
         </dl>
       </div>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+        <PlanSlider
+          label="Share of scheduled repayment"
+          hint={`${formatMoney(person.mortgageShare)} / month, paid into the main offset.`}
+          value={sharePercent}
+          onChange={onShareChange}
+          max={100}
+          step={1}
+          suffix="%"
+          disabled={!canChangeShare}
+        />
         <PlanSlider
           label="Extra repayment"
           hint="Paid straight off the loan principal."
@@ -173,10 +192,17 @@ function PersonPlan({ person, onChange }) {
           max={max}
         />
         <PlanSlider
-          label="Offset contribution"
-          hint="Saved into the offset: reduces interest and stays accessible."
-          value={person.offsetContribution}
-          onChange={(offsetContribution) => onChange({ offsetContribution })}
+          label="Main offset savings"
+          hint="Into the shared house fund, on top of the repayment share."
+          value={person.mainOffsetContribution}
+          onChange={(mainOffsetContribution) => onChange({ mainOffsetContribution })}
+          max={max}
+        />
+        <PlanSlider
+          label="Personal offset savings"
+          hint="Into this person's own offset. Still reduces interest."
+          value={person.personalOffsetContribution}
+          onChange={(personalOffsetContribution) => onChange({ personalOffsetContribution })}
           max={max}
         />
       </div>
@@ -197,23 +223,34 @@ function BudgetFigure({ label, value, strong, title }) {
   )
 }
 
-function PlanSlider({ label, hint, value, onChange, max }) {
+function PlanSlider({ label, hint, value, onChange, max, step = 50, suffix = '/mth', disabled = false }) {
+  const money = suffix !== '%'
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-sm font-medium">{label}</span>
-        <NumberInput value={value} onChange={onChange} prefix="$" suffix="/mth" className="w-40" step="50" />
+    <div className={disabled ? 'opacity-60' : ''}>
+      <div className="mb-1.5 text-sm font-medium">{label}</div>
+      <div className="flex items-center gap-3">
+        <input
+          type="range"
+          min={0}
+          max={max}
+          step={step}
+          value={Math.min(value, max)}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="min-w-0 flex-1"
+          aria-label={label}
+          disabled={disabled}
+        />
+        <NumberInput
+          value={value}
+          onChange={onChange}
+          prefix={money ? '$' : undefined}
+          suffix={suffix}
+          className={money ? 'w-36' : 'w-24'}
+          step={step}
+          disabled={disabled}
+          aria-label={`${label} amount`}
+        />
       </div>
-      <input
-        type="range"
-        min={0}
-        max={max}
-        step={50}
-        value={Math.min(value, max)}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full"
-        aria-label={label}
-      />
       <p className="mt-1 text-xs text-muted">{hint}</p>
     </div>
   )

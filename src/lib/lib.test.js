@@ -3,8 +3,69 @@ import { toMonthly, fromMonthly } from './frequency.js'
 import { incomeTax, medicareLevy, hecsRepayment, hecsYearsToRepay } from './tax.js'
 import { amortisedRepayment, simulateLoan, summariseByYear, compareLoanPlans } from './mortgage.js'
 import { buildBudget } from './budget.js'
-import { createDefaultData, withDefaults } from './defaults.js'
+import { newItem, newPerson, withDefaults } from './defaults.js'
+import { moveItem, setRepaymentShare } from './updates.js'
+import { paycheckSplit, mainOffsetFlow } from './paycheck.js'
 import { sumByCategory } from './categories.js'
+import { encode, decode } from './storage.js'
+import { blankAnswers, setupData } from './setup.js'
+
+// A realistic two-person household to test against.
+const item = (name, category, amount, frequency) => ({ ...newItem(category, name), amount, frequency })
+
+function sampleData() {
+  return {
+    version: 3,
+    people: [
+      {
+        ...newPerson('You'),
+        repaymentShare: 50,
+        income: { amount: 95_000, frequency: 'annually', type: 'gross' },
+        hecsDebt: 18_000,
+        expenses: [
+          item('Fuel', 'transport', 60, 'weekly'),
+          item('Car registration', 'transport', 850, 'annually'),
+          item('Car insurance', 'insurance', 900, 'annually'),
+          item('Phone', 'personal-bills', 45, 'monthly'),
+          item('Gym', 'fun', 20, 'weekly'),
+        ],
+      },
+      {
+        ...newPerson('Partner'),
+        repaymentShare: 50,
+        income: { amount: 85_000, frequency: 'annually', type: 'gross' },
+        expenses: [
+          item('Fuel', 'transport', 50, 'weekly'),
+          item('Car registration', 'transport', 850, 'annually'),
+          item('Streaming', 'subscriptions', 25, 'monthly'),
+          item('Eating out', 'fun', 60, 'weekly'),
+        ],
+      },
+    ],
+    bills: [
+      item('Groceries', 'groceries', 250, 'weekly'),
+      item('Electricity', 'household-bills', 450, 'quarterly'),
+      item('Water', 'household-bills', 300, 'quarterly'),
+      item('Internet', 'household-bills', 85, 'monthly'),
+      item('Strata', 'household-bills', 1_200, 'quarterly'),
+      item('Council rates', 'household-bills', 1_900, 'annually'),
+      item('Home & contents insurance', 'insurance', 1_600, 'annually'),
+    ],
+    mortgage: {
+      originalAmount: 600_000,
+      balance: 550_000,
+      interestRate: 6.0,
+      remainingYears: 27,
+      repayment: 0, // 0 = use the minimum for the remaining term
+      repaymentFrequency: 'monthly',
+      offsetBalance: 20_000, // total across all offset accounts
+    },
+    settings: {
+      hecsIndexation: 3.0, // % per year
+      billsPaidFrom: 'main-offset', // or 'spending'
+    },
+  }
+}
 
 describe('frequency', () => {
   it('normalises to monthly and back', () => {
@@ -90,7 +151,7 @@ describe('mortgage', () => {
   })
 
   it('compares plan against baseline', () => {
-    const result = compareLoanPlans(createDefaultData().mortgage, { extraRepayment: 500 })
+    const result = compareLoanPlans(sampleData().mortgage, { extraRepayment: 500 })
     expect(result.monthsSaved).toBeGreaterThan(0)
     expect(result.interestSaved).toBeGreaterThan(0)
   })
@@ -98,7 +159,7 @@ describe('mortgage', () => {
 
 describe('budget', () => {
   it('balances: surplus = net income − committed outgoings', () => {
-    const budget = buildBudget(createDefaultData())
+    const budget = buildBudget(sampleData())
     expect(budget.netIncome).toBeGreaterThan(0)
     expect(budget.surplus).toBeCloseTo(
       budget.netIncome - budget.bills - budget.personalExpenses - budget.mortgageRepayment,
@@ -106,19 +167,22 @@ describe('budget', () => {
   })
 
   it('treats net income as already take-home', () => {
-    const data = createDefaultData()
+    const data = sampleData()
     data.people[0].income = { amount: 5000, frequency: 'monthly', type: 'net' }
     const person = buildBudget(data).people[0]
     expect(person.net).toBe(5000)
     expect(person.tax).toBeNull()
   })
   it('splits shared costs evenly and tracks each person\'s remaining budget', () => {
-    const data = createDefaultData()
-    data.people[0].offsetContribution = 400
+    const data = sampleData()
+    data.people[0].mainOffsetContribution = 400
+    data.people[0].repaymentShare = 75
+    data.people[1].repaymentShare = 25
     const budget = buildBudget(data)
     const [you, partner] = budget.people
     expect(you.billsShare).toBeCloseTo(budget.bills / 2)
-    expect(you.mortgageShare).toBeCloseTo(budget.mortgageRepayment / 2)
+    expect(you.mortgageShare).toBeCloseTo(budget.mortgageRepayment * 0.75)
+    expect(partner.mortgageShare).toBeCloseTo(budget.mortgageRepayment * 0.25)
     expect(you.remaining).toBeCloseTo(you.available - 400)
     expect(partner.remaining).toBeCloseTo(partner.available)
     expect(you.available + partner.available).toBeCloseTo(budget.surplus)
@@ -126,7 +190,7 @@ describe('budget', () => {
   })
 
   it('groups take-home pay so the groups add up to it', () => {
-    const budget = buildBudget(createDefaultData())
+    const budget = buildBudget(sampleData())
     const total = budget.groups.reduce((sum, g) => sum + g.total, 0)
     expect(total).toBeCloseTo(budget.netIncome)
   })
@@ -144,15 +208,22 @@ describe('categories', () => {
 })
 
 describe('migrating saved data', () => {
+  it('starts blank when nothing is saved', () => {
+    const data = withDefaults(null)
+    expect([data.people, data.bills, data.mortgage.balance]).toEqual([[], [], 0])
+  })
+
   it('moves household loan contributions onto people and adds categories', () => {
-    const v1 = createDefaultData()
+    const v1 = sampleData()
     v1.mortgage.offsetContribution = 1000
     v1.people.forEach((p) => {
-      delete p.offsetContribution
+      delete p.mainOffsetContribution
+      delete p.repaymentShare
       p.expenses.forEach((e) => delete e.category)
     })
     const migrated = withDefaults(v1)
-    expect(migrated.people.map((p) => p.offsetContribution)).toEqual([500, 500])
+    expect(migrated.people.map((p) => p.mainOffsetContribution)).toEqual([500, 500])
+    expect(migrated.people.map((p) => p.repaymentShare)).toEqual([50, 50])
     expect(migrated.mortgage.offsetContribution).toBeUndefined()
     expect(migrated.people[0].expenses.map((e) => e.category)).toEqual([
       'transport', // Fuel
@@ -161,5 +232,78 @@ describe('migrating saved data', () => {
       'personal-bills', // Phone (no keyword match → fallback)
       'fun', // Gym
     ])
+  })
+})
+
+describe('updates', () => {
+  it('moves an item to another item\'s position', () => {
+    const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    expect(moveItem(items, 'a', 'c').map((i) => i.id)).toEqual(['b', 'c', 'a'])
+    expect(moveItem(items, 'c', 'a').map((i) => i.id)).toEqual(['c', 'a', 'b'])
+  })
+
+  it('keeps repayment shares totalling 100%', () => {
+    const people = [{ id: 'a', repaymentShare: 50 }, { id: 'b', repaymentShare: 30 }, { id: 'c', repaymentShare: 20 }]
+    const next = setRepaymentShare(people, 'a', 60)
+    expect(next.map((p) => p.repaymentShare)).toEqual([60, 24, 16])
+  })
+})
+
+describe('paycheck split', () => {
+  const data = sampleData()
+  data.people[0].mainOffsetContribution = 300
+  data.people[0].personalOffsetContribution = 200
+  const budget = buildBudget(data)
+
+  it('splits all of a person\'s pay between the destinations', () => {
+    for (const billsPaidFrom of ['main-offset', 'spending']) {
+      const split = paycheckSplit(budget.people[0], billsPaidFrom)
+      const allocated = split.destinations.reduce((sum, d) => sum + d.monthly, 0)
+      expect(allocated).toBeCloseTo(split.takeHome)
+    }
+  })
+
+  it('converts to the person\'s pay cycle', () => {
+    const split = paycheckSplit({ ...budget.people[0], payFrequency: 'fortnightly' })
+    expect(split.perPaycheck(2600)).toBeCloseTo(1200)
+  })
+
+  it('main offset grows by the main offset savings', () => {
+    const flow = mainOffsetFlow(budget)
+    expect(flow.in - flow.out).toBeCloseTo(300)
+  })
+})
+
+describe('storage', () => {
+  it('scrambles data and reads it back, including non-ASCII text', () => {
+    const data = { ...sampleData(), note: 'Zoë’s café 🏠' }
+    const text = encode(data)
+    expect(text).not.toContain('Zo')
+    expect(atob(text)).not.toContain('people')
+    expect(decode(text)).toEqual(data)
+  })
+})
+
+describe('setup wizard', () => {
+  it('builds starting data from the answers', () => {
+    const answers = {
+      ...blankAnswers(),
+      people: [
+        { name: 'Sam', amount: 2000, frequency: 'weekly', type: 'net' },
+        { name: ' ', amount: 90_000, frequency: 'annually', type: 'gross' },
+      ],
+      originalAmount: 600_000,
+      balance: 500_000,
+      weeklySpending: 400,
+    }
+    const data = setupData(answers)
+    expect(data.people.map((p) => [p.name, p.payFrequency, p.repaymentShare])).toEqual([
+      ['Sam', 'weekly', 50],
+      ['Person 2', 'fortnightly', 50],
+    ])
+    expect(data.people[0].income).toEqual({ amount: 2000, frequency: 'weekly', type: 'net' })
+    expect(data.bills).toMatchObject([{ amount: 400, frequency: 'weekly' }])
+    expect(data.mortgage).toMatchObject({ originalAmount: 600_000, balance: 500_000, remainingYears: 25 })
+    expect(buildBudget(data).mortgageRepayment).toBeGreaterThan(0)
   })
 })

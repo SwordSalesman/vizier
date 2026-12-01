@@ -1,5 +1,6 @@
 import { FREQUENCY_OPTIONS } from '../lib/frequency.js'
-import { newPerson, patchPerson } from '../lib/defaults.js'
+import { newPerson } from '../lib/defaults.js'
+import { patchPerson } from '../lib/updates.js'
 import { Button, Card, Field, NumberInput, Select, TextInput } from '../components/ui.jsx'
 import { ItemListEditor } from '../components/ItemListEditor.jsx'
 
