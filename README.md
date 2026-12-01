@@ -41,13 +41,14 @@ src/lib/              Pure business logic — no React
   tax.js                AU income tax, Medicare levy, HECS repayments (rates as data, update yearly)
   budget.js             buildBudget(data) → monthly breakdown, surplus, savings rate
   mortgage.js           simulateLoan, compareLoanPlans, summariseByYear
+  investments.js        projectInvestment, projectHousehold: investment growth year by year
   defaults.js           data shape + blank first-run data
   storage.js            load/save to localStorage (scrambled), encode/decode
   setup.js              setupData: the setup wizard's answers → starting data
 src/useSavedData.js   Loads and auto-saves data; export/restore vizier.json
 src/components/       Shared UI pieces (inputs, cards, list editor, setup wizard)
 src/charts/           Chart components (Recharts)
-src/pages/            Overview, Household, Mortgage, Paycheck split
+src/pages/            Overview, Expenses, Mortgage, Investments, Paycheck split
 ```
 
 ## Assumptions
@@ -62,3 +63,8 @@ src/pages/            Overview, Household, Mortgage, Paycheck split
   "extra month a year" effect of fortnightly repayments is included.
 - The loan counts as paid off once the offset balance covers what's left.
 - Tax uses FY2026–27 resident rates. HECS uses the marginal repayment system and assumes flat income.
+- Investments: each person has a balance and a monthly contribution, which comes out of their
+  unallocated money (and gets its own transfer on the Paycheck split tab). Growth and dividend yield are
+  one set of annual rates for the whole household, compounded monthly. Dividends are either reinvested
+  or paid out; paid-out dividends aren't counted as budget income. Projections ignore tax, franking
+  credits, fees and inflation.

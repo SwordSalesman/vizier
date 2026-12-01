@@ -93,6 +93,7 @@ function PeopleTable({ people, money }) {
     ['Share of mortgage repayment', (p) => minus(p.mortgageShare)],
     ['Left after essentials', (p) => money(p.available), true],
     ['Extra to the loan / offsets', (p) => minus(p.toLoan)],
+    ['Investments', (p) => minus(p.investmentContribution)],
     ['Unallocated', (p) => <span className={p.remaining < 0 ? 'text-critical' : ''}>{money(p.remaining)}</span>, true],
     ['HECS paid off in', (p) => hecsLabel(p)],
   ]

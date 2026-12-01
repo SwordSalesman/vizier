@@ -3,7 +3,7 @@ import { FREQUENCY_OPTIONS } from '../lib/frequency.js'
 import { amortisedRepayment, compareLoanPlans, summariseByYear } from '../lib/mortgage.js'
 import { patchPerson, setRepaymentShare } from '../lib/updates.js'
 import { formatDuration, formatMoney, formatPercent, monthsFromNow } from '../lib/format.js'
-import { Card, Field, NoPeople, NumberInput, Select, StatTile } from '../components/ui.jsx'
+import { Card, Field, NoPeople, NumberInput, Select, SliderField, StatTile } from '../components/ui.jsx'
 import { LoanBalanceChart } from '../charts/LoanBalanceChart.jsx'
 import { InterestPrincipalChart } from '../charts/InterestPrincipalChart.jsx'
 
@@ -174,7 +174,7 @@ function PersonPlan({ person, onChange, onShareChange, canChangeShare }) {
         </dl>
       </div>
       <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">
-        <PlanSlider
+        <SliderField
           label="Share of scheduled repayment"
           hint={`${formatMoney(person.mortgageShare)} / month, paid into the main offset.`}
           value={sharePercent}
@@ -184,21 +184,21 @@ function PersonPlan({ person, onChange, onShareChange, canChangeShare }) {
           suffix="%"
           disabled={!canChangeShare}
         />
-        <PlanSlider
+        <SliderField
           label="Extra repayment"
           hint="Paid straight off the loan principal."
           value={person.extraRepayment}
           onChange={(extraRepayment) => onChange({ extraRepayment })}
           max={max}
         />
-        <PlanSlider
+        <SliderField
           label="Main offset savings"
           hint="Into the shared house fund, on top of the repayment share."
           value={person.mainOffsetContribution}
           onChange={(mainOffsetContribution) => onChange({ mainOffsetContribution })}
           max={max}
         />
-        <PlanSlider
+        <SliderField
           label="Personal offset savings"
           hint="Into this person's own offset. Still reduces interest."
           value={person.personalOffsetContribution}
@@ -219,39 +219,6 @@ function BudgetFigure({ label, value, strong, title }) {
       <dd className={`text-sm tabular-nums ${strong ? 'font-semibold' : ''} ${strong && negative ? 'text-critical' : ''}`}>
         {text}
       </dd>
-    </div>
-  )
-}
-
-function PlanSlider({ label, hint, value, onChange, max, step = 50, suffix = '/mth', disabled = false }) {
-  const money = suffix !== '%'
-  return (
-    <div className={disabled ? 'opacity-60' : ''}>
-      <div className="mb-1.5 text-sm font-medium">{label}</div>
-      <div className="flex items-center gap-3">
-        <input
-          type="range"
-          min={0}
-          max={max}
-          step={step}
-          value={Math.min(value, max)}
-          onChange={(e) => onChange(Number(e.target.value))}
-          className="min-w-0 flex-1"
-          aria-label={label}
-          disabled={disabled}
-        />
-        <NumberInput
-          value={value}
-          onChange={onChange}
-          prefix={money ? '$' : undefined}
-          suffix={suffix}
-          className={money ? 'w-36' : 'w-24'}
-          step={step}
-          disabled={disabled}
-          aria-label={`${label} amount`}
-        />
-      </div>
-      <p className="mt-1 text-xs text-muted">{hint}</p>
     </div>
   )
 }

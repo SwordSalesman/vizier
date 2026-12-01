@@ -7,6 +7,7 @@ import { Card, NoPeople, Select, Toggle } from '../components/ui.jsx'
 const DESTINATION_COLOURS = {
   main: 'var(--s1)',
   personal: 'var(--s3)',
+  invest: 'var(--s7)',
   spending: 'var(--s4)',
 }
 
@@ -30,8 +31,8 @@ export function PaycheckPage({ data, setData, budget }) {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Where to send each pay</h1>
           <p className="mt-1 text-sm text-ink-2">
-            Set these as automatic transfers for when each pay lands. Amounts come from the Household and
-            Mortgage tabs.
+            Set these as automatic transfers for when each pay lands. Amounts come from the Expenses,
+            Mortgage and Investments tabs.
           </p>
         </div>
         <div className="flex items-center gap-3 text-sm text-ink-2">

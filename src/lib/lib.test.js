@@ -9,6 +9,7 @@ import { paycheckSplit, mainOffsetFlow } from './paycheck.js'
 import { sumByCategory } from './categories.js'
 import { encode, decode } from './storage.js'
 import { blankAnswers, setupData } from './setup.js'
+import { projectInvestment, projectHousehold } from './investments.js'
 
 // A realistic two-person household to test against.
 const item = (name, category, amount, frequency) => ({ ...newItem(category, name), amount, frequency })
@@ -253,6 +254,7 @@ describe('paycheck split', () => {
   const data = sampleData()
   data.people[0].mainOffsetContribution = 300
   data.people[0].personalOffsetContribution = 200
+  data.people[0].investmentContribution = 150
   const budget = buildBudget(data)
 
   it('splits all of a person\'s pay between the destinations', () => {
@@ -305,5 +307,43 @@ describe('setup wizard', () => {
     expect(data.bills).toMatchObject([{ amount: 400, frequency: 'weekly' }])
     expect(data.mortgage).toMatchObject({ originalAmount: 600_000, balance: 500_000, remainingYears: 25 })
     expect(buildBudget(data).mortgageRepayment).toBeGreaterThan(0)
+  })
+})
+
+describe('investments', () => {
+  const flat = { growthRate: 0, dividendYield: 0, reinvestDividends: true, years: 2 }
+
+  it('adds contributions to the starting balance', () => {
+    const rows = projectInvestment({ investmentBalance: 1000, investmentContribution: 100 }, flat)
+    expect(rows.map((r) => r.balance)).toEqual([1000, 2200, 3400])
+  })
+
+  it('compounds growth to the annual rate', () => {
+    const [, year1] = projectInvestment({ investmentBalance: 1000 }, { ...flat, growthRate: 10 })
+    expect(year1.balance).toBeCloseTo(1100)
+  })
+
+  it('keeps paid-out dividends out of the balance', () => {
+    const assumptions = { ...flat, dividendYield: 4, years: 1 }
+    const reinvested = projectInvestment({ investmentBalance: 1000 }, assumptions).at(-1)
+    const paidOut = projectInvestment({ investmentBalance: 1000 }, { ...assumptions, reinvestDividends: false }).at(-1)
+    expect(paidOut.balance).toBe(1000)
+    expect(paidOut.dividends).toBeCloseTo(40)
+    expect(reinvested.balance).toBeCloseTo(1000 + reinvested.dividends)
+  })
+
+  it('totals the household', () => {
+    const people = [{ investmentBalance: 1000 }, { investmentContribution: 100 }]
+    const { total } = projectHousehold(people, flat)
+    expect(total.at(-1)).toMatchObject({ year: 2, balance: 3400, start: 1000, contributed: 2400 })
+  })
+
+  it('comes out of the budget like other savings', () => {
+    const data = sampleData()
+    data.people[0].investmentContribution = 300
+    const budget = buildBudget(data)
+    expect(budget.investmentContribution).toBe(300)
+    expect(budget.people[0].remaining).toBeCloseTo(budget.people[0].available - 300)
+    expect(budget.groups.reduce((sum, g) => sum + g.total, 0)).toBeCloseTo(budget.netIncome)
   })
 })

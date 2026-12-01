@@ -2,23 +2,25 @@ import { useMemo, useRef, useState } from 'react'
 import { useSavedData } from './useSavedData.js'
 import { buildBudget } from './lib/budget.js'
 import { OverviewPage } from './pages/OverviewPage.jsx'
-import { HouseholdPage } from './pages/HouseholdPage.jsx'
+import { ExpensesPage } from './pages/ExpensesPage.jsx'
 import { MortgagePage } from './pages/MortgagePage.jsx'
 import { PaycheckPage } from './pages/PaycheckPage.jsx'
+import { InvestmentsPage } from './pages/InvestmentsPage.jsx'
 import { Button } from './components/ui.jsx'
 import { SetupWizard } from './components/SetupWizard.jsx'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
-  { id: 'household', label: 'Household' },
+  { id: 'expenses', label: 'Expenses' },
   { id: 'mortgage', label: 'Mortgage' },
+  { id: 'investments', label: 'Investments' },
   { id: 'paycheck', label: 'Paycheck split' },
 ]
 
 export default function App() {
   const { data, setData, error, exportFile, restoreFile } = useSavedData()
   const fileInput = useRef(null)
-  const [tab, setTab] = useState(() => location.hash.slice(1) || 'overview')
+  const [tab, setTab] = useState(() => TABS.find((t) => `#${t.id}` === location.hash)?.id ?? 'overview')
   const budget = useMemo(() => buildBudget(data), [data])
   // The step the setup wizard is open at, or null. It opens on load when nobody's been added yet.
   const [wizardStep, setWizardStep] = useState(() => (data.people.length ? null : 0))
@@ -86,8 +88,9 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl px-6 py-8">
         {tab === 'overview' && <OverviewPage budget={budget} />}
-        {tab === 'household' && <HouseholdPage data={data} setData={setData} />}
+        {tab === 'expenses' && <ExpensesPage data={data} setData={setData} />}
         {tab === 'mortgage' && <MortgagePage data={data} setData={setData} budget={budget} />}
+        {tab === 'investments' && <InvestmentsPage data={data} setData={setData} budget={budget} />}
         {tab === 'paycheck' && <PaycheckPage data={data} setData={setData} budget={budget} />}
       </main>
 

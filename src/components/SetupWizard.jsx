@@ -96,7 +96,7 @@ export function SetupWizard({ startStep = 0, onFinish, onRestore, onClose }) {
       body: (
         <Field
           label="Roughly what does the household spend a week, not counting the mortgage?"
-          hint="Groceries, bills, fuel, fun… One rough number is fine: break it down later on the Household tab."
+          hint="Groceries, bills, fuel, fun… One rough number is fine: break it down later on the Expenses tab."
         >
           <NumberInput value={answers.weeklySpending} onChange={(weeklySpending) => set({ weeklySpending })} prefix="$" suffix="/ wk" autoFocus />
         </Field>

@@ -104,6 +104,40 @@ export function Button({ children, variant = 'secondary', className = '', ...pro
   )
 }
 
+/** A slider with a matching number box. Money per month by default; pass suffix="%" for a percentage. */
+export function SliderField({ label, hint, value, onChange, max, step = 50, suffix = '/mth', disabled = false }) {
+  const money = suffix !== '%'
+  return (
+    <div className={disabled ? 'opacity-60' : ''}>
+      <div className="mb-1.5 text-sm font-medium">{label}</div>
+      <div className="flex items-center gap-3">
+        <input
+          type="range"
+          min={0}
+          max={max}
+          step={step}
+          value={Math.min(value, max)}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="min-w-0 flex-1"
+          aria-label={label}
+          disabled={disabled}
+        />
+        <NumberInput
+          value={value}
+          onChange={onChange}
+          prefix={money ? '$' : undefined}
+          suffix={suffix}
+          className={money ? 'w-36' : 'w-24'}
+          step={step}
+          disabled={disabled}
+          aria-label={`${label} amount`}
+        />
+      </div>
+      <p className="mt-1 text-xs text-muted">{hint}</p>
+    </div>
+  )
+}
+
 /** Segmented control, e.g. Weekly | Monthly | Yearly. */
 export function Toggle({ value, onChange, options }) {
   return (
@@ -125,7 +159,7 @@ export function Toggle({ value, onChange, options }) {
 }
 
 /** Shown wherever per-person figures would be, until someone is added. */
-export const NoPeople = () => <p className="text-sm text-muted">Add people on the Household tab.</p>
+export const NoPeople = () => <p className="text-sm text-muted">Add people on the Expenses tab.</p>
 
 export function StatTile({ label, value, detail, tone }) {
   const toneClass = { good: 'text-good', bad: 'text-critical' }[tone] ?? 'text-ink'

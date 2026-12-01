@@ -1,11 +1,12 @@
 // Where each person's pay should be auto-split when it lands.
 //
-// Three destinations:
+// Four destinations:
 //   Main offset     – shared house fund. The scheduled repayment (and extra
 //                     repayments) come out of it, so each person's share of
 //                     those goes here, plus any main offset savings.
 //                     Household bills too, if they're paid from it.
 //   Personal offset – that person's own offset savings.
+//   Investments     – that person's regular investment.
 //   Spending        – everything else: personal expenses and unallocated
 //                     money (plus household bills if paid from spending).
 
@@ -39,6 +40,7 @@ export function paycheckSplit(person, billsPaidFrom = 'main-offset') {
     destination('personal', 'Personal offset', [
       { label: 'Savings', monthly: person.personalOffsetContribution },
     ]),
+    destination('invest', 'Investments', [{ label: 'Contribution', monthly: person.investmentContribution }]),
     destination('spending', 'Spending', [
       { label: 'Personal expenses', monthly: person.expenses },
       ...(billsFromMain ? [] : [bills]),

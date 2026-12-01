@@ -26,6 +26,7 @@ function personBudget(person, shared, hecsIndexation) {
   const mainOffsetContribution = person.mainOffsetContribution || 0
   const personalOffsetContribution = person.personalOffsetContribution || 0
   const toLoan = extraRepayment + mainOffsetContribution + personalOffsetContribution
+  const investmentContribution = person.investmentContribution || 0
 
   return {
     id: person.id,
@@ -45,7 +46,9 @@ function personBudget(person, shared, hecsIndexation) {
     mainOffsetContribution,
     personalOffsetContribution,
     toLoan,
-    remaining: available - toLoan, // unallocated
+    investmentContribution,
+    investmentBalance: person.investmentBalance || 0,
+    remaining: available - toLoan - investmentContribution, // unallocated
     hecsDebt: person.hecsDebt || 0,
     hecsYearsToRepay:
       pay.hecs > 0 ? hecsYearsToRepay(person.hecsDebt, pay.hecs, hecsIndexation / 100) : null,
@@ -75,7 +78,8 @@ export function buildBudget(data) {
   const mainOffsetContribution = sum(people, 'mainOffsetContribution')
   const personalOffsetContribution = sum(people, 'personalOffsetContribution')
   const offsetContribution = mainOffsetContribution + personalOffsetContribution
-  const unallocated = surplus - extraRepayment - offsetContribution
+  const investmentContribution = sum(people, 'investmentContribution')
+  const unallocated = surplus - extraRepayment - offsetContribution - investmentContribution
 
   // Every individual outgoing, for the "biggest costs" chart.
   const outgoings = [
@@ -115,6 +119,7 @@ export function buildBudget(data) {
         ...perPerson('personal', 'Personal offset', 'personalOffsetContribution'),
       ],
     },
+    { key: 'investments', label: 'Investments', parts: perPerson('invest', 'Investments', 'investmentContribution') },
     { key: 'household', label: 'Household', parts: sumByCategory(data.bills) },
     ...people.map((p) => ({ key: `person-${p.id}`, label: p.name, parts: p.expensesByCategory })),
     {
@@ -127,7 +132,7 @@ export function buildBudget(data) {
     return { ...group, parts, total: sum(parts, 'value') }
   })
 
-  const saving = extraRepayment + offsetContribution + Math.max(0, unallocated)
+  const saving = extraRepayment + offsetContribution + investmentContribution + Math.max(0, unallocated)
 
   return {
     people,
@@ -141,6 +146,7 @@ export function buildBudget(data) {
     mainOffsetContribution,
     personalOffsetContribution,
     offsetContribution,
+    investmentContribution,
     unallocated,
     savingsRate: netIncome > 0 ? saving / netIncome : 0,
     outgoings,

@@ -9,7 +9,7 @@ const INCOME_TYPES = [
   { value: 'net', label: 'After tax (take-home)' },
 ]
 
-export function HouseholdPage({ data, setData }) {
+export function ExpensesPage({ data, setData }) {
   const updatePerson = (id, patch) => setData((d) => patchPerson(d, id, patch))
   const removePerson = (id) => {
     if (confirm('Remove this person and their expenses?')) {

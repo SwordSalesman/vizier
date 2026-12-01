@@ -1,8 +1,8 @@
 import { formatMoney, formatPercent } from '../lib/format.js'
 
 // Each broad group gets one hue; its parts are shades of that hue.
-const FIXED_HUES = { mortgage: '--s1', household: '--s2', unallocated: '--muted' }
-const PERSON_HUES = ['--s3', '--s5', '--s7', '--s4', '--s6']
+const FIXED_HUES = { mortgage: '--s1', investments: '--s7', household: '--s2', unallocated: '--muted' }
+const PERSON_HUES = ['--s3', '--s5', '--s4', '--s6']
 // Strength of each successive shade, mixed toward the surface colour.
 const SHADE_STRENGTH = [100, 78, 60, 46, 36, 28, 22]
 
