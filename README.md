@@ -2,6 +2,8 @@
 
 A household budgeting and mortgage payoff planner that runs entirely in your browser.
 
+[Live site](https://swordsalesman.github.io/vizier/)
+
 ```sh
 npm install
 npm start        # opens http://127.0.0.1:5180
